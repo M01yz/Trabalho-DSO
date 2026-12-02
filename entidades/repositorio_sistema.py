@@ -1,3 +1,6 @@
+from pathlib import Path
+
+from .DAO import DAO
 from .atendimento import Atendimento
 from .clinica import Clinica
 from .pagamento import Pagamento
@@ -16,15 +19,67 @@ class RepositorioSistema:
         atendimentos: list[Atendimento] | None = None,
         procedimentos: list[Procedimento] | None = None,
         pagamentos: list[Pagamento] | None = None,
+        datasource: str | Path = "sistema.pkl",
     ):
-        self.__pessoas = list(pessoas) if pessoas is not None else []
-        self.__clinicas = list(clinicas) if clinicas is not None else []
-        self.__tipos_atendimento = (
-            list(tipos_atendimento) if tipos_atendimento is not None else []
+        self.__dao = DAO(datasource)
+        colecoes = {
+            "pessoas": [],
+            "clinicas": [],
+            "tipos_atendimento": [],
+            "atendimentos": [],
+            "procedimentos": [],
+            "pagamentos": [],
+        }
+        colecoes_informadas = any(
+            colecao is not None
+            for colecao in (
+                pessoas,
+                clinicas,
+                tipos_atendimento,
+                atendimentos,
+                procedimentos,
+                pagamentos,
+            )
         )
-        self.__atendimentos = list(atendimentos) if atendimentos is not None else []
-        self.__procedimentos = list(procedimentos) if procedimentos is not None else []
-        self.__pagamentos = list(pagamentos) if pagamentos is not None else []
+        if not colecoes_informadas:
+            for entidade in self.__dao.get_all():
+                tipo = self.__tipo_colecao(entidade)
+                if tipo is not None:
+                    colecoes[tipo].append(entidade)
+
+        colecoes["pessoas"] = (
+            list(pessoas) if pessoas is not None else colecoes["pessoas"]
+        )
+        colecoes["clinicas"] = (
+            list(clinicas) if clinicas is not None else colecoes["clinicas"]
+        )
+        colecoes["tipos_atendimento"] = (
+            list(tipos_atendimento)
+            if tipos_atendimento is not None
+            else colecoes["tipos_atendimento"]
+        )
+        colecoes["atendimentos"] = (
+            list(atendimentos)
+            if atendimentos is not None
+            else colecoes["atendimentos"]
+        )
+        colecoes["procedimentos"] = (
+            list(procedimentos)
+            if procedimentos is not None
+            else colecoes["procedimentos"]
+        )
+        colecoes["pagamentos"] = (
+            list(pagamentos)
+            if pagamentos is not None
+            else colecoes["pagamentos"]
+        )
+        self.__pessoas = colecoes["pessoas"]
+        self.__clinicas = colecoes["clinicas"]
+        self.__tipos_atendimento = colecoes["tipos_atendimento"]
+        self.__atendimentos = colecoes["atendimentos"]
+        self.__procedimentos = colecoes["procedimentos"]
+        self.__pagamentos = colecoes["pagamentos"]
+        self.__persistir()
 
     def salvar(
         self,
@@ -76,6 +131,7 @@ class RepositorioSistema:
                 f"com o identificador {chave}."
             )
         entidades.append(entidade)
+        self.__persistir()
 
     def buscar_por_id(self, tipo: str, chave: object) -> object | None:
         tipo_normalizado = tipo.strip().lower()
@@ -148,6 +204,7 @@ class RepositorioSistema:
         for indice, entidade_existente in enumerate(entidades):
             if getattr(entidade_existente, atributo_chave) == chave:
                 entidades[indice] = entidade
+                self.__persistir()
                 return
 
         raise ValueError(
@@ -161,15 +218,57 @@ class RepositorioSistema:
         return getattr(entidade, "id")
 
     def excluir(self, entidade: object) -> None:
+        removido = False
         if entidade in self.__atendimentos:
             self.__atendimentos.remove(entidade)
+            removido = True
         elif entidade in self.__clinicas:
             self.__clinicas.remove(entidade)
+            removido = True
         elif entidade in self.__tipos_atendimento:
             self.__tipos_atendimento.remove(entidade)
+            removido = True
         elif entidade in self.__procedimentos:
             self.__procedimentos.remove(entidade)
+            removido = True
         elif entidade in self.__pagamentos:
             self.__pagamentos.remove(entidade)
+            removido = True
         elif entidade in self.__pessoas:
             self.__pessoas.remove(entidade)
+            removido = True
+        if removido:
+            self.__persistir()
+
+    @staticmethod
+    def __tipo_colecao(entidade: object) -> str | None:
+        if isinstance(entidade, Atendimento):
+            return "atendimentos"
+        if isinstance(entidade, Clinica):
+            return "clinicas"
+        if isinstance(entidade, TipoAtendimento):
+            return "tipos_atendimento"
+        if isinstance(entidade, Procedimento):
+            return "procedimentos"
+        if isinstance(entidade, Pagamento):
+            return "pagamentos"
+        if isinstance(entidade, Pessoa):
+            return "pessoas"
+        return None
+
+    def __persistir(self) -> None:
+        entidades = (
+            self.__pessoas
+            + self.__clinicas
+            + self.__tipos_atendimento
+            + self.__atendimentos
+            + self.__procedimentos
+            + self.__pagamentos
+        )
+        self.__dao.replace_all(
+            {
+                (tipo, self.__chave(entidade)): entidade
+                for entidade in entidades
+                if (tipo := self.__tipo_colecao(entidade)) is not None
+            }
+        )

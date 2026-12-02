@@ -82,6 +82,7 @@ class ControladorPessoas:
         )
         self.__repositorio_sistema.salvar(profissional)
         clinica.vincular_profissional(profissional)
+        self.__repositorio_sistema.atualizar(profissional)
         return profissional
 
     def incluir_responsavel(self, dados: dict) -> ResponsavelLegal:
@@ -127,6 +128,7 @@ class ControladorPessoas:
                 "registro_profissional",
                 pessoa.registro_profissional,
             )
+        self.__repositorio_sistema.atualizar(pessoa)
 
     def excluir(self, cpf: str | None = None) -> None:
         cpf_pessoa = cpf if cpf is not None else self.__visao.solicitar_cpf_pessoa()
