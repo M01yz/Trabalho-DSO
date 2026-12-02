@@ -40,10 +40,17 @@ class VisaoPrincipal:
     def solicitar_id(self, tipo: str) -> int | str:
         if tipo in ("paciente", "profissional", "responsavel_legal"):
             return solicitar_texto("CPF: ")
-        return solicitar_inteiro(f"ID de {tipo.replace('_', ' ')}: ")
+        if tipo == "procedimento":
+            return solicitar_inteiro("ID do procedimento: ")
+        raise ValueError(
+            f"Este cadastro não possui identificador informado pelo usuário: {tipo}."
+        )
 
     def exibir_mensagem(self, mensagem: str) -> None:
         print(mensagem)
+
+    def solicitar_numero_da_lista(self, descricao: str) -> int:
+        return solicitar_inteiro(f"Selecione o número do {descricao}: ")
 
     @staticmethod
     def __solicitar_opcao(minimo: int, maximo: int) -> int:

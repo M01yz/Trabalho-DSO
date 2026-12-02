@@ -32,11 +32,11 @@ class ControladorTiposAtendimento:
                 "Este controlador só pode incluir tipos de atendimento."
             )
 
-        tipo_id = dados_tipo["id"]
-        if type(tipo_id) is not int:
-            raise ErroCadastroInvalido(
-                "O ID do tipo de atendimento deve ser um número inteiro."
-            )
+        tipos = self.__repositorio_sistema.listar("tipos_atendimento")
+        tipo_id = 1
+        ids = {tipo.id for tipo in tipos}
+        while tipo_id in ids:
+            tipo_id += 1
         if self.__repositorio_sistema.buscar_por_id(
             "tipos_atendimento",
             tipo_id,

@@ -98,6 +98,10 @@ class RepositorioSistema:
             raise ValueError(f"Tipo de entidade não suportado: {tipo}")
 
         entidades, atributo_chave = listas[tipo_normalizado]
+        if tipo_normalizado in ("clinica", "clinicas") and isinstance(chave, str):
+            atributo_chave = "nome"
+        if tipo_normalizado in ("tipo_atendimento", "tipos_atendimento") and isinstance(chave, str):
+            atributo_chave = "nome"
         return next(
             (entidade for entidade in entidades if getattr(entidade, atributo_chave) == chave),
             None,
@@ -158,6 +162,8 @@ class RepositorioSistema:
     def __chave(entidade: object) -> object:
         if isinstance(entidade, Pessoa):
             return entidade.cpf
+        if isinstance(entidade, Procedimento):
+            return entidade.id
         return getattr(entidade, "id")
 
     def excluir(self, entidade: object) -> None:

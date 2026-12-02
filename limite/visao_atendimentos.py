@@ -25,11 +25,9 @@ class VisaoAtendimentos:
 
     def solicitar_agendamento(self) -> dict:
         return {
-            "clinica_id": solicitar_inteiro("ID da clínica: "),
+            "nome_clinica": solicitar_texto("Nome da clínica: "),
             "paciente_cpf": solicitar_texto("CPF do paciente: "),
-            "tipo_atendimento_id": solicitar_inteiro(
-                "ID do tipo de atendimento: "
-            ),
+            "tipo_atendimento": solicitar_texto("Nome do tipo de atendimento: "),
             "responsavel_legal_cpf": solicitar_texto_opcional(
                 "CPF do responsável legal (deixe vazio se não houver): "
             ),
@@ -42,9 +40,7 @@ class VisaoAtendimentos:
     def solicitar_dados_alteracao(self) -> dict:
         return {
             "paciente_cpf": solicitar_texto("CPF do paciente: "),
-            "tipo_atendimento_id": solicitar_inteiro(
-                "ID do tipo de atendimento: "
-            ),
+            "tipo_atendimento": solicitar_texto("Nome do tipo de atendimento: "),
             "responsavel_legal_cpf": solicitar_texto_opcional(
                 "CPF do responsável legal (deixe vazio se não houver): "
             ),
@@ -54,8 +50,8 @@ class VisaoAtendimentos:
             "valor": float(solicitar_decimal("Valor: ")),
         }
 
-    def solicitar_id_atendimento(self) -> int:
-        return solicitar_inteiro("ID do atendimento: ")
+    def solicitar_atendimento_por_paciente(self) -> str:
+        return solicitar_texto("CPF do paciente do atendimento: ")
 
     def solicitar_procedimento(self, id_procedimento: int | None = None) -> dict:
         return {
@@ -64,7 +60,7 @@ class VisaoAtendimentos:
                 if id_procedimento is not None
                 else solicitar_inteiro("ID do procedimento: ")
             ),
-            "tipo_atendimento_id": solicitar_inteiro("ID do tipo de atendimento: "),
+            "tipo_atendimento": solicitar_texto("Nome do tipo de atendimento: "),
             "profissional_responsavel_cpf": solicitar_texto(
                 "CPF do profissional responsável: "
             ),

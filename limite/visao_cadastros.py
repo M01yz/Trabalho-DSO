@@ -21,8 +21,8 @@ class VisaoCadastros:
             "6. Procedimento"
         )
 
-    def solicitar_id_clinica(self) -> int:
-        return solicitar_inteiro("ID da clínica: ")
+    def solicitar_nome_clinica(self) -> str:
+        return solicitar_texto("Nome da clínica: ")
 
     def solicitar_cpf_pessoa(self) -> str:
         return solicitar_texto("CPF da pessoa: ")
@@ -73,8 +73,8 @@ class VisaoCadastros:
         if somente_tipo:
             return dados
 
-        if tipo in ("clinica", "tipo_atendimento", "procedimento"):
-            dados["id"] = solicitar_inteiro("ID: ")
+        if tipo == "procedimento":
+            dados["id"] = solicitar_inteiro("ID do procedimento: ")
         if tipo in ("clinica", "tipo_atendimento"):
             dados["nome"] = solicitar_texto("Nome: ")
             dados["descricao"] = solicitar_texto("Descrição: ")
@@ -94,15 +94,17 @@ class VisaoCadastros:
             dados["celular"] = solicitar_texto("Celular: ")
             dados["especialidade"] = solicitar_texto("Especialidade: ")
             dados["registro_profissional"] = solicitar_texto("Registro profissional: ")
-            dados["clinica_id"] = solicitar_inteiro(
-                "ID da clínica de atuação: "
+            dados["nome_clinica"] = solicitar_texto(
+                "Nome da clínica de atuação: "
             )
         elif tipo == "responsavel_legal":
             dados["nome"] = solicitar_texto("Nome: ")
             dados["cpf"] = solicitar_texto("CPF: ")
             dados["celular"] = solicitar_texto("Celular: ")
         elif tipo == "procedimento":
-            dados["tipo_atendimento_id"] = solicitar_inteiro("ID do tipo de atendimento: ")
+            dados["tipo_atendimento"] = solicitar_texto(
+                "Nome do tipo de atendimento: "
+            )
             dados["profissional_responsavel_cpf"] = solicitar_texto(
                 "CPF do profissional responsável: "
             )
@@ -114,14 +116,10 @@ class VisaoCadastros:
     def solicitar_id(self, tipo: str) -> int | str:
         if tipo in ("paciente", "profissional", "responsavel_legal"):
             return self.solicitar_cpf_pessoa()
-        if tipo in (
-            "clinica",
-            "tipo_atendimento",
-            "procedimento",
-            "atendimento",
-            "pagamento",
-        ):
-            return solicitar_inteiro(f"ID de {tipo.replace('_', ' ')}: ")
+        if tipo == "procedimento":
+            return solicitar_inteiro("ID do procedimento: ")
+        if tipo in ("clinica", "tipo_atendimento"):
+            return solicitar_texto(f"Nome de {tipo.replace('_', ' ')}: ")
         raise ValueError(f"Tipo de cadastro inválido: {tipo}.")
 
     def solicitar_dados_alteracao(self, tipo: str) -> dict:
@@ -154,8 +152,8 @@ class VisaoCadastros:
             return dados
         if tipo == "procedimento":
             return {
-                "tipo_atendimento_id": solicitar_inteiro(
-                    "ID do tipo de atendimento: "
+                "tipo_atendimento": solicitar_texto(
+                    "Nome do tipo de atendimento: "
                 ),
                 "profissional_responsavel_cpf": solicitar_texto(
                     "CPF do profissional responsável: "

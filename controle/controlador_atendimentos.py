@@ -155,10 +155,9 @@ class ControladorAtendimentos:
         self.__servico_agendamento.alterar(atendimento_atualizado)
 
     def excluir(self, id: int | None = None) -> None:
-        atendimento_id = (
-            id if id is not None else self.__visao.solicitar_id_atendimento()
-        )
-        self.__servico_agendamento.cancelar(atendimento_id)
+        if id is None:
+            raise ValueError("Selecione o atendimento a ser excluído.")
+        self.__servico_agendamento.cancelar(id)
 
     def listar(self) -> list:
         return self.__repositorio_sistema.listar("atendimentos")
