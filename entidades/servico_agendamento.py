@@ -124,6 +124,7 @@ class ServicoAgendamento:
             responsavel_legal=atendimento.responsavel_legal,
             profissional=atendimento.profissional,
         )
+        self.__repositorio_sistema.atualizar(atendimento_existente)
 
     def cancelar(self, id: int) -> None:
         atendimento = self.__repositorio_sistema.buscar_por_id("atendimentos", id)

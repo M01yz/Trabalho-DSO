@@ -70,6 +70,7 @@ class ControladorTiposAtendimento:
             tipo_atendimento.nome = dados["nome"]
         if "descricao" in dados:
             tipo_atendimento.descricao = dados["descricao"]
+        self.__repositorio_sistema.atualizar(tipo_atendimento)
 
     def excluir(self, id: int) -> None:
         tipo_atendimento = self.__repositorio_sistema.buscar_por_id(

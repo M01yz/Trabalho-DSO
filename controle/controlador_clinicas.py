@@ -74,6 +74,7 @@ class ControladorClinicas:
             clinica.descricao = dados["descricao"]
         if horarios is not None:
             clinica.horarios_funcionamento = horarios
+        self.__repositorio_sistema.atualizar(clinica)
 
     def excluir(self, id: int | None = None) -> None:
         if id is None:

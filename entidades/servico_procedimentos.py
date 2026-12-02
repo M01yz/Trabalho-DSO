@@ -44,6 +44,7 @@ class ServicoProcedimentos:
         )
         self.__repositorio_sistema.salvar(procedimento)
         atendimento.vincular_procedimento(procedimento)
+        self.__repositorio_sistema.atualizar(atendimento)
         return procedimento
 
     def alterar(self, procedimento_id: int, dados: dict) -> None:
@@ -98,6 +99,7 @@ class ServicoProcedimentos:
         procedimento.custo = custo
         procedimento.tipo_atendimento = tipo_atendimento
         procedimento.profissional_responsavel = profissional
+        self.__repositorio_sistema.atualizar(procedimento)
 
     def excluir(self, procedimento_id: int) -> None:
         procedimento = self.__repositorio_sistema.buscar_por_id(
