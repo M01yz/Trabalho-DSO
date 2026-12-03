@@ -1,20 +1,19 @@
-from ._entrada import exibir_tabela, solicitar_inteiro
+from ._entrada import exibir_tabela, menu_botoes
 
 
 class VisaoRelatorios:
     def menu_relatorios(self) -> int:
-        print(
-            "\n=== Relatórios ===\n"
-            "1. Clínicas com mais atendimentos\n"
-            "2. Atendimentos por valor\n"
-            "3. Procedimentos mais populares\n"
-            "4. Procedimentos por custo"
+        """Devolve 1 a 4, ou 0 se o usuário clicar em Voltar / fechar a janela."""
+        return menu_botoes(
+            "Relatórios",
+            [
+                "Clínicas com mais atendimentos",
+                "Atendimentos por valor",
+                "Procedimentos mais populares",
+                "Procedimentos por custo",
+            ],
         )
-        while True:
-            opcao = solicitar_inteiro("Selecione um relatório: ")
-            if 1 <= opcao <= 4:
-                return opcao
-            print("Opção inválida. Selecione um número de 1 a 4.")
 
-    def exibir_tabela(self, dados: list) -> None:
-        exibir_tabela(dados)
+    def exibir_tabela(self, dados: list, titulo: str = "Relatório") -> None:
+        exibir_tabela(dados, titulo)
+    
