@@ -31,9 +31,11 @@ class ControladorClinicas:
             raise ErroCadastroInvalido(
                 "Este controlador só pode incluir cadastros de clínica."
             )
-        clinica_id = dados_clinica.get("id")
-        if type(clinica_id) is not int:
-            raise ErroCadastroInvalido("O ID da clínica deve ser um número inteiro.")
+        clinicas = self.__repositorio_sistema.listar("clinicas")
+        clinica_id = 1
+        ids = {clinica.id for clinica in clinicas}
+        while clinica_id in ids:
+            clinica_id += 1
         if self.__repositorio_sistema.buscar_por_id("clinicas", clinica_id) is not None:
             raise ErroCadastroDuplicado(
                 f"Já existe uma clínica com o ID {clinica_id}."
@@ -75,7 +77,11 @@ class ControladorClinicas:
         self.__repositorio_sistema.atualizar(clinica)
 
     def excluir(self, id: int | None = None) -> None:
-        clinica_id = id if id is not None else self.__visao.solicitar_id_clinica()
+        if id is None:
+            raise ErroCadastroInvalido(
+                "Informe o nome da clínica a ser excluída."
+            )
+        clinica_id = id
         clinica = self.__repositorio_sistema.buscar_por_id("clinicas", clinica_id)
         if not isinstance(clinica, Clinica):
             raise ValueError(f"Clínica com ID {clinica_id} não encontrada.")

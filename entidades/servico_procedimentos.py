@@ -27,7 +27,7 @@ class ServicoProcedimentos:
                 "O ID do procedimento deve ser um número inteiro."
             )
         tipo_atendimento = self.__buscar_tipo_atendimento(
-            dados.get("tipo_atendimento_id")
+            dados.get("tipo_atendimento", dados.get("tipo_atendimento_id"))
         )
         profissional = self.__buscar_profissional(
             dados.get("profissional_responsavel_cpf")
@@ -67,7 +67,10 @@ class ServicoProcedimentos:
         tipo_atendimento = self.__buscar_tipo_atendimento(
             dados.get(
                 "tipo_atendimento_id",
-                procedimento.tipo_atendimento.id,
+                dados.get(
+                    "tipo_atendimento",
+                    procedimento.tipo_atendimento.nome,
+                ),
             )
         )
         profissional = self.__buscar_profissional(
@@ -150,14 +153,22 @@ class ServicoProcedimentos:
         return atendimento
 
     def __buscar_tipo_atendimento(self, tipo_id: object) -> TipoAtendimento:
-        if type(tipo_id) is not int:
-            raise ErroCadastroInvalido(
-                "O ID do tipo de atendimento deve ser um número inteiro."
+        if isinstance(tipo_id, str):
+            tipo = next(
+                (
+                    item
+                    for item in self.__repositorio_sistema.listar("tipos_atendimento")
+                    if item.nome.casefold() == tipo_id.strip().casefold()
+                ),
+                None,
             )
-        tipo = self.__repositorio_sistema.buscar_por_id(
-            "tipos_atendimento",
-            tipo_id,
-        )
+        elif type(tipo_id) is int:
+            tipo = self.__repositorio_sistema.buscar_por_id(
+                "tipos_atendimento",
+                tipo_id,
+            )
+        else:
+            tipo = None
         if not isinstance(tipo, TipoAtendimento):
             raise ErroCadastroInvalido(
                 f"Tipo de atendimento com ID {tipo_id} não encontrado."

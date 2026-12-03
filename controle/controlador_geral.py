@@ -124,9 +124,17 @@ def __executar_menu_crud(
             if tipo == "procedimento":
                 if visao_atendimentos is None or controlador_atendimentos is None:
                     raise ValueError("Não foi possível iniciar o cadastro do procedimento.")
-                visao_cadastros.exibir_listagem(controlador_atendimentos.listar())
+                atendimentos = controlador_atendimentos.listar()
+                visao_cadastros.exibir_listagem(atendimentos)
+                if not atendimentos:
+                    visao_principal.exibir_mensagem("Não há atendimentos cadastrados.")
+                    continue
                 visao_cadastros.exibir_listagem(controlador.listar_profissionais())
-                atendimento_id = visao_principal.solicitar_id("atendimento")
+                indice = visao_principal.solicitar_numero_da_lista("atendimento") - 1
+                if indice < 0 or indice >= len(atendimentos):
+                    visao_principal.exibir_mensagem("Seleção inválida.")
+                    continue
+                atendimento_id = atendimentos[indice].id
                 dados = visao_cadastros.solicitar_dados(tipo=tipo)
                 controlador.incluir(atendimento_id, dados)
             elif tipo == "profissional":
@@ -142,7 +150,19 @@ def __executar_menu_crud(
                 controlador.incluir(visao_cadastros.solicitar_dados(tipo=tipo))
             visao_principal.exibir_mensagem("Cadastro incluído.")
         elif opcao == 2:
-            identificador = visao_principal.solicitar_id(tipo)
+            if tipo in ("atendimento", "pagamento"):
+                itens = controlador.listar()
+                visao_cadastros.exibir_listagem(itens)
+                if not itens:
+                    visao_principal.exibir_mensagem("Não há itens cadastrados.")
+                    continue
+                indice = visao_principal.solicitar_numero_da_lista(tipo) - 1
+                if indice < 0 or indice >= len(itens):
+                    visao_principal.exibir_mensagem("Seleção inválida.")
+                    continue
+                identificador = getattr(itens[indice], "id", indice)
+            else:
+                identificador = visao_principal.solicitar_id(tipo)
             if tipo == "atendimento":
                 controlador.alterar(identificador)
             elif tipo == "pagamento":
@@ -165,7 +185,19 @@ def __executar_menu_crud(
                 )
             visao_principal.exibir_mensagem("Cadastro alterado.")
         elif opcao == 3:
-            identificador = visao_principal.solicitar_id(tipo)
+            if tipo in ("atendimento", "pagamento"):
+                itens = controlador.listar()
+                visao_cadastros.exibir_listagem(itens)
+                if not itens:
+                    visao_principal.exibir_mensagem("Não há itens cadastrados.")
+                    continue
+                indice = visao_principal.solicitar_numero_da_lista(tipo) - 1
+                if indice < 0 or indice >= len(itens):
+                    visao_principal.exibir_mensagem("Seleção inválida.")
+                    continue
+                identificador = getattr(itens[indice], "id", indice)
+            else:
+                identificador = visao_principal.solicitar_id(tipo)
             if tipo == "clinica":
                 controlador.excluir(identificador)
             elif tipo == "atendimento":

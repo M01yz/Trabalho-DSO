@@ -64,14 +64,22 @@ class ControladorPessoas:
 
     def incluir_profissional(self, dados: dict) -> Profissional:
         self.__validar_cpf_disponivel(dados.get("cpf"))
-        clinica_id = dados.get("clinica_id")
-        if type(clinica_id) is not int:
+        nome_clinica = dados.get("nome_clinica")
+        if not isinstance(nome_clinica, str) or not nome_clinica.strip():
             raise ErroCadastroInvalido(
-                "O ID da clínica de atuação deve ser informado."
+                "O nome da clínica de atuação deve ser informado."
             )
-        clinica = self.__repositorio_sistema.buscar_por_id("clinicas", clinica_id)
+        clinica = next(
+            (
+                item for item in self.__repositorio_sistema.listar("clinicas")
+                if item.nome.casefold() == nome_clinica.strip().casefold()
+            ),
+            None,
+        )
         if not isinstance(clinica, Clinica):
-            raise ValueError(f"Clínica com ID {clinica_id} não encontrada.")
+            raise ValueError(
+                f"Clínica com nome {nome_clinica} não encontrada."
+            )
 
         profissional = Profissional(
             nome=dados["nome"],
