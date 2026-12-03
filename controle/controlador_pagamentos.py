@@ -4,21 +4,25 @@ from entidades.pagamento import Pagamento
 from entidades.repositorio_sistema import RepositorioSistema
 from entidades.servico_pagamentos import ServicoPagamentos
 from limite.visao_pagamentos import VisaoPagamentos
+from controle.singleton import Singleton
 
 
-class ControladorPagamentos:
+class ControladorPagamentos(Singleton):
     def __init__(
         self,
         repositorio_sistema: RepositorioSistema,
         visao: VisaoPagamentos | None = None,
         servico_pagamentos: ServicoPagamentos | None = None,
     ) -> None:
+        if hasattr(self, "_singleton_initialized"):
+            return
         self.__visao = visao if visao is not None else VisaoPagamentos()
         self.__servico_pagamentos = (
             servico_pagamentos
             if servico_pagamentos is not None
             else ServicoPagamentos(repositorio_sistema)
         )
+        self._singleton_initialized = True
 
     def incluir(self, dados: dict | None = None) -> Pagamento:
         dados_pagamento = (

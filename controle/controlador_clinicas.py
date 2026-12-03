@@ -8,16 +8,20 @@ from entidades.clinica import Clinica
 from entidades.horario_funcionamento import HorarioFuncionamento
 from entidades.repositorio_sistema import RepositorioSistema
 from limite.visao_cadastros import VisaoCadastros
+from controle.singleton import Singleton
 
 
-class ControladorClinicas:
+class ControladorClinicas(Singleton):
     def __init__(
         self,
         repositorio_sistema: RepositorioSistema,
         visao: VisaoCadastros | None = None,
     ) -> None:
+        if hasattr(self, "_singleton_initialized"):
+            return
         self.__repositorio_sistema = repositorio_sistema
         self.__visao = visao if visao is not None else VisaoCadastros()
+        self._singleton_initialized = True
 
     def incluir(self, dados: dict | None = None) -> Clinica:
         dados_clinica = (

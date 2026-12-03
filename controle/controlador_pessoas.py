@@ -9,16 +9,20 @@ from entidades.profissional import Profissional
 from entidades.repositorio_sistema import RepositorioSistema
 from entidades.responsavel import ResponsavelLegal
 from limite.visao_cadastros import VisaoCadastros
+from controle.singleton import Singleton
 
 
-class ControladorPessoas:
+class ControladorPessoas(Singleton):
     def __init__(
         self,
         repositorio_sistema: RepositorioSistema,
         visao: VisaoCadastros | None = None,
     ) -> None:
+        if hasattr(self, "_singleton_initialized"):
+            return
         self.__repositorio_sistema = repositorio_sistema
         self.__visao = visao if visao is not None else VisaoCadastros()
+        self._singleton_initialized = True
 
     def incluir(
         self,

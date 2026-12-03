@@ -10,17 +10,21 @@ from entidades.repositorio_sistema import RepositorioSistema
 from entidades.servico_agendamento import ServicoAgendamento
 from entidades.tipo_atendimento import TipoAtendimento
 from limite.visao_atendimentos import VisaoAtendimentos
+from controle.singleton import Singleton
 
 
-class ControladorAtendimentos:
+class ControladorAtendimentos(Singleton):
     def __init__(
         self,
         repositorio_sistema: RepositorioSistema,
         visao: VisaoAtendimentos | None = None,
     ) -> None:
+        if hasattr(self, "_singleton_initialized"):
+            return
         self.__repositorio_sistema = repositorio_sistema
         self.__servico_agendamento = ServicoAgendamento(repositorio_sistema)
         self.__visao = visao if visao is not None else VisaoAtendimentos()
+        self._singleton_initialized = True
 
     def __exibir_opcoes_agendamento(self) -> None:
         self.__visao.exibir_opcoes(
