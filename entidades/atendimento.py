@@ -23,7 +23,7 @@ if TYPE_CHECKING:
 class Atendimento:
     def __init__(
         self,
-        id: int,
+        id: str,
         data: date,
         hora_inicio: time,
         hora_fim: time,
@@ -264,6 +264,7 @@ class Atendimento:
         tipo_atendimento: TipoAtendimento,
         responsavel_legal: ResponsavelLegal | None,
         profissional: Profissional | None,
+        clinica: Clinica | None = None,
     ) -> None:
         if not isinstance(data, date) or isinstance(data, datetime):
             raise ErroHorarioInvalido("A data do atendimento é inválida.")
@@ -312,3 +313,5 @@ class Atendimento:
         self.__tipo_atendimento = tipo_atendimento
         self.__responsavel_legal = responsavel_legal
         self.__profissional = profissional
+        if clinica is not None:
+            self.__clinica = clinica

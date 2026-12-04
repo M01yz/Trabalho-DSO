@@ -5,11 +5,11 @@ from datetime import date
 class Pagamento(ABC):
     def __init__(
         self,
-        id: int,
+        id: str,
         data_pagamento: date,
         valor_pago: float,
         parcelas: int = 1,
-        atendimento_id: int | None = None,
+        atendimento_id: str | None = None,
     ):
         self.__id = id
         self.__data_pagamento = data_pagamento
@@ -56,6 +56,11 @@ class Pagamento(ABC):
     @atendimento_id.setter
     def atendimento_id(self, atendimento_id: int | None) -> None:
         self.__atendimento_id = atendimento_id
+
+    @property
+    @abstractmethod
+    def modalidade(self) -> str:
+        """"dinheiro", "pix" ou "cartao"."""
 
     @abstractmethod
     def validar_modalidade(self) -> None:

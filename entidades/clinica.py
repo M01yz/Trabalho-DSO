@@ -16,15 +16,15 @@ if TYPE_CHECKING:
 class Clinica:
     def __init__(
         self,
-        id: int,
+        id: str,
         nome: str,
-        cidade: str,
+        localizacao: str,
         descricao: str,
         horarios_funcionamento: list[HorarioFuncionamento] | None = None,
     ):
         self.__id = id
         self.__nome = nome
-        self.__cidade = cidade
+        self.__localizacao = localizacao
         self.__descricao = descricao
         self.__profissionais: list[Profissional] = []
         self.__atendimentos: list[Atendimento] = []
@@ -49,12 +49,12 @@ class Clinica:
         self.__nome = nome
 
     @property
-    def cidade(self):
-        return self.__cidade
+    def localizacao(self):
+        return self.__localizacao
 
-    @cidade.setter
-    def cidade(self, cidade):
-        self.__cidade = cidade
+    @localizacao.setter
+    def localizacao(self, localizacao):
+        self.__localizacao = localizacao
 
     @property
     def descricao(self):
@@ -87,6 +87,23 @@ class Clinica:
                 "Só pode haver um horário por dia da semana."
             )
         self.__horarios_funcionamento = list(horarios)
+
+    def definir_expediente(self, hora_abertura: time, hora_fechamento: time) -> None:
+        """Usa o mesmo horário de abertura e fechamento em todos os dias da semana."""
+        self.horarios_funcionamento = [
+            HorarioFuncionamento(dia, hora_abertura, hora_fechamento)
+            for dia in DIAS_SEMANA
+        ]
+
+    @property
+    def hora_abertura(self) -> time | None:
+        horarios = self.__horarios_funcionamento
+        return horarios[0].hora_abertura if horarios else None
+
+    @property
+    def hora_fechamento(self) -> time | None:
+        horarios = self.__horarios_funcionamento
+        return horarios[0].hora_fechamento if horarios else None
 
     def dentro_do_expediente(self, data: date, inicio: time, fim: time) -> bool:
         if (

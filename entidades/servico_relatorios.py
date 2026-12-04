@@ -12,7 +12,7 @@ class ServicoRelatorios:
             {
                 "id": clinica.id,
                 "nome": clinica.nome,
-                "cidade": clinica.cidade,
+                "localizacao": clinica.localizacao,
                 "quantidade_atendimentos": len(clinica.atendimentos),
             }
             for clinica in self.__repositorio_sistema.listar("clinicas")

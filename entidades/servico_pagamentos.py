@@ -25,7 +25,7 @@ class ServicoPagamentos:
             id_pagamento = dados["id"]
             data_pagamento = dados["data_pagamento"]
             valor_pago = dados["valor_pago"]
-            parcelas = dados["parcelas"]
+            parcelas = dados.get("parcelas", 1)
         except KeyError as erro:
             raise ErroPagamentoInvalido(
                 f"Falta informar o campo obrigatório {erro.args[0]}."
@@ -33,10 +33,11 @@ class ServicoPagamentos:
 
         if type(parcelas) is not int or not 1 <= parcelas <= 3:
             raise ErroPagamentoInvalido("O pagamento deve ter entre 1 e 3 parcelas.")
-        if type(id_pagamento) is not int:
-            raise ErroPagamentoInvalido("O ID do pagamento deve ser um número inteiro.")
-        if type(atendimento_id) is not int:
-            raise ErroPagamentoInvalido("O ID do atendimento deve ser um número inteiro.")
+        if not isinstance(id_pagamento, str) or not id_pagamento.strip():
+            raise ErroPagamentoInvalido("O código do pagamento deve ser informado.")
+        id_pagamento = id_pagamento.strip()
+        if not isinstance(atendimento_id, str) or not atendimento_id:
+            raise ErroPagamentoInvalido("O código do atendimento deve ser informado.")
         if not isinstance(data_pagamento, date) or isinstance(
             data_pagamento,
             datetime,
@@ -47,14 +48,14 @@ class ServicoPagamentos:
 
         atendimento = self.__repositorio_sistema.buscar_por_id("atendimentos", atendimento_id)
         if not isinstance(atendimento, Atendimento):
-            raise ErroPagamentoInvalido(f"Atendimento com ID {atendimento_id} não encontrado.")
+            raise ErroPagamentoInvalido(f"Atendimento com código {atendimento_id} não encontrado.")
         if data_pagamento > atendimento.data:
             raise ErroPagamentoInvalido(
                 "A data do pagamento não pode ser posterior à data do atendimento."
             )
 
         if self.__repositorio_sistema.buscar_por_id("pagamentos", id_pagamento) is not None:
-            raise ErroCadastroDuplicado(f"Já existe um pagamento com o ID {id_pagamento}.")
+            raise ErroCadastroDuplicado(f"Já existe um pagamento com o código {id_pagamento}.")
 
         if modalidade == "dinheiro":
             pagamento = PagamentoDinheiro(
@@ -105,7 +106,7 @@ class ServicoPagamentos:
         self.__repositorio_sistema.salvar(pagamento)
         return pagamento
 
-    def alterar(self, id: int, dados: dict) -> None:
+    def alterar(self, id: str, dados: dict) -> None:
         if not isinstance(dados, dict):
             raise ErroPagamentoInvalido("Os dados do pagamento são inválidos.")
         pagamento_existente = self.__repositorio_sistema.buscar_por_id(
@@ -113,7 +114,7 @@ class ServicoPagamentos:
             id,
         )
         if not isinstance(pagamento_existente, Pagamento):
-            raise ErroPagamentoInvalido(f"Pagamento com ID {id} não encontrado.")
+            raise ErroPagamentoInvalido(f"Pagamento com código {id} não encontrado.")
 
         modalidade_existente = (
             "dinheiro"
@@ -126,7 +127,7 @@ class ServicoPagamentos:
         )
         if modalidade_existente is None:
             raise ErroPagamentoInvalido(
-                f"Modalidade não suportada para o pagamento de ID {id}."
+                f"Modalidade não suportada para o pagamento de código {id}."
             )
 
         dados_atualizados = {
@@ -158,8 +159,8 @@ class ServicoPagamentos:
 
         if type(parcelas) is not int or not 1 <= parcelas <= 3:
             raise ErroPagamentoInvalido("O pagamento deve ter entre 1 e 3 parcelas.")
-        if type(atendimento_id) is not int:
-            raise ErroPagamentoInvalido("O ID do atendimento deve ser um número inteiro.")
+        if not isinstance(atendimento_id, str) or not atendimento_id:
+            raise ErroPagamentoInvalido("O código do atendimento deve ser informado.")
         if not isinstance(data_pagamento, date) or isinstance(
             data_pagamento,
             datetime,
@@ -214,7 +215,7 @@ class ServicoPagamentos:
             atendimento_id,
         )
         if not isinstance(atendimento_novo, Atendimento):
-            raise ErroPagamentoInvalido(f"Atendimento com ID {atendimento_id} não encontrado.")
+            raise ErroPagamentoInvalido(f"Atendimento com código {atendimento_id} não encontrado.")
         if data_pagamento > atendimento_novo.data:
             raise ErroPagamentoInvalido(
                 "A data do pagamento não pode ser posterior à data do atendimento."
@@ -248,10 +249,10 @@ class ServicoPagamentos:
 
         self.__repositorio_sistema.atualizar(pagamento)
 
-    def excluir(self, id: int) -> None:
+    def excluir(self, id: str) -> None:
         pagamento = self.__repositorio_sistema.buscar_por_id("pagamentos", id)
         if not isinstance(pagamento, Pagamento):
-            raise ErroPagamentoInvalido(f"Pagamento com ID {id} não encontrado.")
+            raise ErroPagamentoInvalido(f"Pagamento com código {id} não encontrado.")
 
         if pagamento.atendimento_id is not None:
             atendimento = self.__repositorio_sistema.buscar_por_id(

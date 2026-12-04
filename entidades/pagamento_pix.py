@@ -8,12 +8,12 @@ from .pagamento import Pagamento
 class PagamentoPix(Pagamento):
     def __init__(
         self,
-        id: int,
+        id: str,
         data_pagamento: date,
         valor_pago: float,
         cpf_pagador: str,
         parcelas: int = 1,
-        atendimento_id: int | None = None,
+        atendimento_id: str | None = None,
     ):
         super().__init__(id, data_pagamento, valor_pago, parcelas, atendimento_id)
         self.__cpf_pagador = cpf_pagador
@@ -25,6 +25,10 @@ class PagamentoPix(Pagamento):
     @cpf_pagador.setter
     def cpf_pagador(self, cpf_pagador: str):
         self.__cpf_pagador = cpf_pagador
+
+    @property
+    def modalidade(self) -> str:
+        return "pix"
 
     def validar_modalidade(self) -> None:
         if (

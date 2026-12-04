@@ -7,7 +7,7 @@ from .tipo_atendimento import TipoAtendimento
 class Procedimento:
     def __init__(
         self,
-        id: int,
+        id: str,
         descricao: str,
         custo: float,
         tipo_atendimento: TipoAtendimento,

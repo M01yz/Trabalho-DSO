@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from math import isfinite
 
+from exceptions.erro_cadastro_duplicado import ErroCadastroDuplicado
 from exceptions.erro_cadastro_invalido import ErroCadastroInvalido
 from exceptions.erro_pagamento_invalido import ErroPagamentoInvalido
 
@@ -16,18 +17,24 @@ class ServicoProcedimentos:
     def __init__(self, repositorio_sistema: RepositorioSistema) -> None:
         self.__repositorio_sistema = repositorio_sistema
 
-    def incluir(self, atendimento_id: int, dados: dict) -> Procedimento:
+    def incluir(self, atendimento_id: str, dados: dict) -> Procedimento:
         if not isinstance(dados, dict):
             raise ErroCadastroInvalido("Os dados do procedimento são inválidos.")
 
         atendimento = self.__buscar_atendimento(atendimento_id)
         procedimento_id = dados.get("id")
-        if type(procedimento_id) is not int:
-            raise ErroCadastroInvalido(
-                "O ID do procedimento deve ser um número inteiro."
+        if not isinstance(procedimento_id, str) or not procedimento_id.strip():
+            raise ErroCadastroInvalido("O código do procedimento deve ser informado.")
+        procedimento_id = procedimento_id.strip()
+        if self.__repositorio_sistema.buscar_por_id("procedimentos", procedimento_id):
+            raise ErroCadastroDuplicado(
+                f"Já existe um procedimento com o código {procedimento_id}."
             )
-        tipo_atendimento = self.__buscar_tipo_atendimento(
-            dados.get("tipo_atendimento", dados.get("tipo_atendimento_id"))
+        tipo_informado = dados.get("tipo_atendimento", dados.get("tipo_atendimento_id"))
+        tipo_atendimento = (
+            self.__buscar_tipo_atendimento(tipo_informado)
+            if tipo_informado is not None
+            else atendimento.tipo_atendimento
         )
         profissional = self.__buscar_profissional(
             dados.get("profissional_responsavel_cpf")
@@ -47,7 +54,7 @@ class ServicoProcedimentos:
         self.__repositorio_sistema.atualizar(atendimento)
         return procedimento
 
-    def alterar(self, procedimento_id: int, dados: dict) -> None:
+    def alterar(self, procedimento_id: str, dados: dict) -> None:
         if not isinstance(dados, dict):
             raise ErroCadastroInvalido("Os dados do procedimento são inválidos.")
 
@@ -57,21 +64,18 @@ class ServicoProcedimentos:
         )
         if not isinstance(procedimento, Procedimento):
             raise ErroCadastroInvalido(
-                f"Procedimento com ID {procedimento_id} não encontrado."
+                f"Procedimento com código {procedimento_id} não encontrado."
             )
 
         descricao = self.__validar_descricao(
             dados.get("descricao", procedimento.descricao)
         )
         custo = self.__validar_custo(dados.get("custo", procedimento.custo))
-        tipo_atendimento = self.__buscar_tipo_atendimento(
-            dados.get(
-                "tipo_atendimento_id",
-                dados.get(
-                    "tipo_atendimento",
-                    procedimento.tipo_atendimento.nome,
-                ),
-            )
+        tipo_informado = dados.get("tipo_atendimento_id", dados.get("tipo_atendimento"))
+        tipo_atendimento = (
+            self.__buscar_tipo_atendimento(tipo_informado)
+            if tipo_informado is not None
+            else procedimento.tipo_atendimento
         )
         profissional = self.__buscar_profissional(
             dados.get(
@@ -101,14 +105,14 @@ class ServicoProcedimentos:
         procedimento.profissional_responsavel = profissional
         self.__repositorio_sistema.atualizar(procedimento)
 
-    def excluir(self, procedimento_id: int) -> None:
+    def excluir(self, procedimento_id: str) -> None:
         procedimento = self.__repositorio_sistema.buscar_por_id(
             "procedimentos",
             procedimento_id,
         )
         if not isinstance(procedimento, Procedimento):
             raise ErroCadastroInvalido(
-                f"Procedimento com ID {procedimento_id} não encontrado."
+                f"Procedimento com código {procedimento_id} não encontrado."
             )
 
         atendimentos_vinculados = [
@@ -141,37 +145,22 @@ class ServicoProcedimentos:
             and any(pessoa in clinica.profissionais for clinica in clinicas)
         ]
 
-    def __buscar_atendimento(self, atendimento_id: int) -> Atendimento:
+    def __buscar_atendimento(self, atendimento_id: str) -> Atendimento:
         atendimento = self.__repositorio_sistema.buscar_por_id(
             "atendimentos",
             atendimento_id,
         )
         if not isinstance(atendimento, Atendimento):
             raise ErroCadastroInvalido(
-                f"Atendimento com ID {atendimento_id} não encontrado."
+                f"Atendimento com código {atendimento_id} não encontrado."
             )
         return atendimento
 
     def __buscar_tipo_atendimento(self, tipo_id: object) -> TipoAtendimento:
-        if isinstance(tipo_id, str):
-            tipo = next(
-                (
-                    item
-                    for item in self.__repositorio_sistema.listar("tipos_atendimento")
-                    if item.nome.casefold() == tipo_id.strip().casefold()
-                ),
-                None,
-            )
-        elif type(tipo_id) is int:
-            tipo = self.__repositorio_sistema.buscar_por_id(
-                "tipos_atendimento",
-                tipo_id,
-            )
-        else:
-            tipo = None
+        tipo = self.__repositorio_sistema.buscar_por_id("tipos_atendimento", tipo_id)
         if not isinstance(tipo, TipoAtendimento):
             raise ErroCadastroInvalido(
-                f"Tipo de atendimento com ID {tipo_id} não encontrado."
+                f"Tipo de atendimento com código {tipo_id} não encontrado."
             )
         return tipo
 

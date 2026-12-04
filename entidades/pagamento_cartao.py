@@ -8,13 +8,13 @@ from .pagamento import Pagamento
 class PagamentoCartao(Pagamento):
     def __init__(
         self,
-        id: int,
+        id: str,
         data_pagamento: date,
         valor_pago: float,
         numero_cartao: str,
         bandeira: str,
         parcelas: int = 1,
-        atendimento_id: int | None = None,
+        atendimento_id: str | None = None,
     ):
         super().__init__(id, data_pagamento, valor_pago, parcelas, atendimento_id)
         self.__numero_cartao = numero_cartao
@@ -35,6 +35,10 @@ class PagamentoCartao(Pagamento):
     @bandeira.setter
     def bandeira(self, bandeira):
         self.__bandeira = bandeira
+
+    @property
+    def modalidade(self) -> str:
+        return "cartao"
 
     def validar_modalidade(self) -> None:
         if (

@@ -1,118 +1,66 @@
-import FreeSimpleGUI as sg
-
+"""Telas de procedimentos. Em toda opção o controlador escolhe antes o atendimento
+(VisaoAtendimentos.selecionar_atendimento)."""
 from ._entrada import (
-    OperacaoCanceladaException,
+    aviso,
+    campo,
     confirmar,
-    converter_decimal,
-    converter_texto,
-    escolher_na_lista,
+    converter_valor_positivo,
+    exibir_blocos,
     formulario,
     menu_botoes,
+    reais,
+    selecionar,
 )
 
-
-def _campo(chave, rotulo, conversor=converter_texto, formato="um texto"):
-    return (chave, rotulo, conversor, formato, True)
-
-
-def _v(item, chave, padrao=None):
-    """Lê um campo de um dict ou de um objeto."""
-    valor = item.get(chave, padrao) if isinstance(item, dict) else getattr(item, chave, padrao)
-    return padrao if valor is None else valor
+_OPCOES_MENU = ["incluir", "alterar", "listar", "excluir"]
+_DESCRICAO = campo("descricao", "Descrição")
+_CUSTO = campo("custo", "Custo (R$)", converter_valor_positivo, "um valor numérico maior que zero")
+_PROFISSIONAL = campo("profissional_responsavel_cpf", "CPF do profissional")
 
 
 def _linha(p) -> str:
-    return (
-        f"{_v(p, 'id', '')} | {_v(p, 'descricao', '')} | R$ {float(_v(p, 'custo', 0)):.2f} | "
-        f"Profissional: {_v(p, 'profissional_nome', '')}"
-    )
+    return (f"{p.id} | {p.descricao} | {reais(p.custo)} | "
+            f"Profissional: {p.profissional_responsavel.nome}")
+
+
+def _buscas(profissionais: list | None) -> dict:
+    return {"profissional_responsavel_cpf": ("Buscar: CPF do profissional", profissionais or [])}
 
 
 class VisaoProcedimentos:
-    def menu_procedimentos(self) -> int:
-        """1 Incluir, 2 Alterar, 3 Listar, 4 Excluir; 0 = Retornar (ou fechar a janela).
-        Em qualquer opção, o controlador deve primeiro chamar
-        VisaoAtendimentos.selecionar_atendimento()."""
-        return menu_botoes(
-            "Procedimentos", ["Incluir", "Alterar", "Listar", "Excluir"], voltar="Retornar"
-        )
+    def menu_procedimentos(self) -> str | None:
+        """Devolve "incluir", "alterar", "listar", "excluir", ou None para Retornar."""
+        escolha = menu_botoes("Procedimentos", ["Incluir", "Alterar", "Listar", "Excluir"])
+        return None if escolha == 0 else _OPCOES_MENU[escolha - 1]
 
     # ------------------------------------------------- incluir / alterar
     def solicitar_procedimento(self, profissionais: list | None = None) -> dict:
-        """Tela "Incluir procedimento".
-        profissionais (para o botão Buscar): lista de (cpf, descrição), ex.: ("98765432100", "Joao Lima").
+        """Tela "Incluir procedimento". profissionais: [(cpf, nome)] para o Buscar.
         Devolve: id, descricao, custo (float) e profissional_responsavel_cpf."""
-        campos = [
-            _campo("id", "Código do procedimento"),
-            self._campo_descricao(),
-            self._campo_custo(),
-            self._campo_profissional(),
-        ]
-        dados = formulario("Incluir procedimento", campos, botao_ok="Confirmar",
-                        buscas=self._buscas(profissionais))
-        dados["custo"] = float(dados["custo"])
-        return dados
+        campos = [campo("id", "Código do procedimento"), _DESCRICAO, _CUSTO, _PROFISSIONAL]
+        return formulario("Incluir procedimento", campos, buscas=_buscas(profissionais))
 
     def solicitar_dados_alteracao(self, codigo: str, profissionais: list | None = None,
-                                valores_iniciais: dict | None = None) -> dict:
-        """Tela "Alterar procedimento <codigo>", com os dados atuais preenchidos.
-        valores_iniciais: descricao, custo e profissional_responsavel_cpf.
-        Devolve as mesmas chaves da inclusão, menos `id` (o código não muda)."""
-        iniciais = dict(valores_iniciais or {})
-        if iniciais.get("custo") is not None:
-            iniciais["custo"] = f"{float(iniciais['custo']):.2f}"
-        campos = [self._campo_descricao(), self._campo_custo(), self._campo_profissional()]
-        dados = formulario(f"Alterar procedimento {codigo}", campos, iniciais,
-                        botao_ok="Confirmar", buscas=self._buscas(profissionais))
-        dados["custo"] = float(dados["custo"])
-        return dados
-
-    @staticmethod
-    def _campo_descricao():
-        return _campo("descricao", "Descrição")
-
-    @staticmethod
-    def _campo_custo():
-        return _campo("custo", "Custo (R$)", converter_decimal, "um valor numérico")
-
-    @staticmethod
-    def _campo_profissional():
-        return _campo("profissional_responsavel_cpf", "CPF do profissional")
-
-    @staticmethod
-    def _buscas(profissionais):
-        return {"profissional_responsavel_cpf": ("Buscar: CPF do profissional", profissionais or [])}
+                                  valores_iniciais: dict | None = None) -> dict:
+        """Tela "Alterar procedimento <codigo>", com os dados atuais preenchidos."""
+        return formulario(f"Alterar procedimento {codigo}", [_DESCRICAO, _CUSTO, _PROFISSIONAL],
+                          valores_iniciais, buscas=_buscas(profissionais))
 
     # ---------------------------------------------- selecionar / excluir
     def selecionar_procedimento(self, procedimentos: list):
-        """Tela "Selecione o procedimento" (Alterar e Excluir), com os procedimentos do
-        atendimento escolhido. Cada item (dict ou objeto) precisa de: id, descricao, custo,
-        profissional_nome. Devolve o item escolhido."""
-        if not procedimentos:
-            sg.popup("Nenhum procedimento encontrado.", title="Aviso")
-            raise OperacaoCanceladaException()
-        indice = escolher_na_lista("Selecione o procedimento", [_linha(p) for p in procedimentos])
-        if indice is None:
-            raise OperacaoCanceladaException()
-        return procedimentos[indice]
+        return selecionar("Selecione o procedimento", procedimentos, _linha,
+                          "Este atendimento não tem procedimentos.")
 
     def confirmar_exclusao(self, codigo: str) -> bool:
         return confirmar("Confirmação", f"Excluir o procedimento {codigo}?")
 
     # ------------------------------------------------------------ listar
-    def exibir_procedimentos(self, itens: list, codigo_atendimento: str | None = None) -> None:
-        """Lista todos os procedimentos do atendimento numa janela só."""
-        titulo = (f"Procedimentos do atendimento {codigo_atendimento}"
-                if codigo_atendimento else "Procedimentos")
+    def exibir_procedimentos(self, itens: list, codigo_atendimento: str) -> None:
+        titulo = f"Procedimentos do atendimento {codigo_atendimento}"
         if not itens:
-            sg.popup("Nenhum procedimento encontrado.", title="Aviso")
+            aviso("Este atendimento não tem procedimentos.")
             return
-        layout = [
-            [sg.Text(titulo, font=("Helvetica", 12, "bold"), pad=(5, (0, 8)))],
-            [sg.Multiline("\n".join(_linha(p) for p in itens),
-                        size=(72, min(max(len(itens), 3), 14)), disabled=True)],
-            [sg.Button("Fechar")],
-        ]
-        janela = sg.Window(titulo, layout, modal=True)
-        janela.read()
-        janela.close()
+        exibir_blocos(titulo, ["\n".join(_linha(p) for p in itens)])
+
+    def exibir_mensagem(self, texto: str) -> None:
+        aviso(texto)

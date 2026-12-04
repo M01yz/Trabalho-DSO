@@ -1,8 +1,19 @@
+from datetime import date
+
 from .pessoa import Pessoa
 
+
 class Profissional(Pessoa):
-    def __init__(self, nome: str, cpf: str, celular: str, especialidade: str, registro_profissional: str):
-        super().__init__(nome, cpf, celular)
+    def __init__(
+        self,
+        nome: str,
+        cpf: str,
+        celular: str,
+        especialidade: str,
+        registro_profissional: str,
+        data_nascimento: date,
+    ):
+        super().__init__(nome, cpf, celular, data_nascimento)
         self.__especialidade = especialidade
         self.__registro_profissional = registro_profissional
 

@@ -1,9 +1,9 @@
-from ._entrada import exibir_tabela, menu_botoes
+from ._entrada import aviso, exibir_tabela, menu_botoes
 
 
 class VisaoRelatorios:
     def menu_relatorios(self) -> int:
-        """Devolve 1 a 4, ou 0 se o usuário clicar em Voltar / fechar a janela."""
+        """Devolve 1 a 4, ou 0 para Retornar / fechar a janela."""
         return menu_botoes(
             "Relatórios",
             [
@@ -16,4 +16,6 @@ class VisaoRelatorios:
 
     def exibir_tabela(self, dados: list, titulo: str = "Relatório") -> None:
         exibir_tabela(dados, titulo)
-    
+
+    def exibir_mensagem(self, texto: str) -> None:
+        aviso(texto)

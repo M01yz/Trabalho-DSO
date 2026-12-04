@@ -1,170 +1,165 @@
-import FreeSimpleGUI as sg
-
+"""Telas dos cadastros: pacientes, profissionais, responsáveis legais, clínicas e
+tipos de atendimento. Todas seguem o mesmo roteiro do wireframe:
+menu -> Dados do X (incluir/alterar) -> Selecione o X -> lista em quadros -> Excluir o X?"""
 from ._entrada import (
-    OperacaoCanceladaException,
+    aviso,
+    campo,
+    confirmar,
     converter_data,
-    converter_decimal,
     converter_hora,
-    converter_inteiro,
-    converter_texto,
-    exibir_tabela,
+    exibir_blocos,
     formatar_valor,
     formulario,
     menu_botoes,
-    solicitar_inteiro,
-    solicitar_texto,
+    selecionar,
 )
-from entidades.horario_funcionamento import DIAS_SEMANA
 
+_DATA = "uma data no formato DD/MM/AAAA"
+_HORA = "um horário no formato HH:MM"
 
-def _campo(chave, rotulo, conversor=converter_texto, formato="um texto"):
-    return (chave, rotulo, conversor, formato, True)
+_NOME = campo("nome", "Nome")
+_CELULAR = campo("celular", "Celular")
+_CPF = campo("cpf", "CPF")
+_NASCIMENTO = campo("data_nascimento", "Data de Nascimento (dd/mm/aaaa)", converter_data, _DATA)
+_CODIGO = campo("id", "Código")
 
-
-_NOME = _campo("nome", "Nome")
-_CPF = _campo("cpf", "CPF")
-_CELULAR = _campo("celular", "Celular")
-_DESCRICAO = _campo("descricao", "Descrição")
-_NASCIMENTO = _campo("data_nascimento", "Data de nascimento (DD/MM/AAAA)",
-                     converter_data, "uma data no formato DD/MM/AAAA")
-_ESPECIALIDADE = _campo("especialidade", "Especialidade")
-_REGISTRO = _campo("registro_profissional", "Registro profissional")
-_TIPO_ATEND = _campo("tipo_atendimento", "Nome do tipo de atendimento")
-_PROF_CPF = _campo("profissional_responsavel_cpf", "CPF do profissional responsável")
-_CUSTO = _campo("custo", "Custo", converter_decimal, "um valor numérico")
-
-_ROTULOS_TIPO = {
-    "clinica": "Clínica",
-    "tipo_atendimento": "Tipo de atendimento",
-    "paciente": "Paciente",
-    "profissional": "Profissional",
-    "responsavel_legal": "Responsável legal",
-    "procedimento": "Procedimento",
+# Para cada cadastro: textos das telas, campos e chave (que não muda ao alterar).
+_CADASTROS = {
+    "paciente": {
+        "plural": "Pacientes", "nome": "paciente", "artigo": "o",
+        "dados": "Dados do Paciente", "chave": "cpf",
+        "campos": [_NOME, _CELULAR, _CPF, _NASCIMENTO],
+    },
+    "profissional": {
+        "plural": "Profissionais", "nome": "profissional", "artigo": "o",
+        "dados": "Dados do Profissional", "chave": "cpf",
+        "campos": [_NOME, _CELULAR, _CPF, _NASCIMENTO,
+                   campo("especialidade", "Especialidade"),
+                   campo("registro_profissional", "Registro Profissional")],
+    },
+    "responsavel_legal": {
+        "plural": "Responsáveis legais", "nome": "responsável legal", "artigo": "o",
+        "dados": "Dados do Responsável Legal", "chave": "cpf",
+        "campos": [_NOME, _CELULAR, _CPF, _NASCIMENTO],
+    },
+    "clinica": {
+        "plural": "Clínicas", "nome": "clínica", "artigo": "a",
+        "dados": "Dados da Clínica", "chave": "id",
+        "campos": [_CODIGO, _NOME, campo("localizacao", "Localização"),
+                   campo("descricao", "Descrição"),
+                   campo("hora_abertura", "Horário de Abertura (HH:MM)", converter_hora, _HORA),
+                   campo("hora_fechamento", "Horário de Fechamento (HH:MM)", converter_hora, _HORA)],
+    },
+    "tipo_atendimento": {
+        "plural": "Tipos de Atendimento", "nome": "tipo de atendimento", "artigo": "o",
+        "dados": "Dados do Tipo de Atendimento", "chave": "id",
+        "campos": [_CODIGO, _NOME],
+    },
 }
-_TIPOS_PESSOA = ("paciente", "profissional", "responsavel_legal")
 
-_CAMPOS_INCLUSAO = {
-    "clinica": [_NOME, _DESCRICAO, _campo("cidade", "Cidade")],
-    "tipo_atendimento": [_NOME, _DESCRICAO],
-    "paciente": [_NASCIMENTO, _NOME, _CPF, _CELULAR],
-    "profissional": [_NOME, _CPF, _CELULAR, _ESPECIALIDADE, _REGISTRO,
-                     _campo("nome_clinica", "Nome da clínica de atuação")],
-    "responsavel_legal": [_NOME, _CPF, _CELULAR],
-    "procedimento": [_campo("id", "ID do procedimento", converter_inteiro, "um número inteiro"),
-                     _TIPO_ATEND, _PROF_CPF, _DESCRICAO, _CUSTO],
+_OPCOES_MENU = ["incluir", "alterar", "listar", "excluir"]
+_OPCOES_CLINICA = _OPCOES_MENU + ["vincular", "desvincular"]
+_ROTULOS_MENU = {
+    "incluir": "Incluir", "alterar": "Alterar", "listar": "Listar", "excluir": "Excluir",
+    "vincular": "Vincular Profissional", "desvincular": "Desvincular Profissional",
 }
-_CAMPOS_ALTERACAO = {
-    "clinica": [_NOME, _campo("cidade", "Cidade"), _DESCRICAO],
-    "tipo_atendimento": [_NOME, _DESCRICAO],
-    "paciente": [_NOME, _CELULAR, _NASCIMENTO],
-    "profissional": [_NOME, _CELULAR, _ESPECIALIDADE, _REGISTRO],
-    "responsavel_legal": [_NOME, _CELULAR],
-    "procedimento": [_TIPO_ATEND, _PROF_CPF, _DESCRICAO, _CUSTO],
-}
+
+
+def _validar_expediente(dados: dict) -> list[str]:
+    if dados.get("hora_abertura") and dados.get("hora_fechamento") \
+            and dados["hora_abertura"] >= dados["hora_fechamento"]:
+        return ["O horário de abertura deve ser anterior ao de fechamento."]
+    return []
+
+
+# ------------------------------------------------------------ textos dos itens
+def _linha(tipo: str, item) -> str:
+    """Texto de cada item nas telas "Selecione o X"."""
+    if tipo == "clinica":
+        return f"Código: {item.id} | Nome: {item.nome}\nLocalização: {item.localizacao}"
+    if tipo == "tipo_atendimento":
+        return f"Código: {item.id} | Nome: {item.nome}"
+    return f"CPF: {item.cpf} | Nome: {item.nome}\nCelular: {item.celular}"
+
+
+def _bloco(tipo: str, item) -> str:
+    """Quadro de cada item nas telas de listagem."""
+    if tipo == "clinica":
+        profissionais = ", ".join(f"{p.nome} ({p.cpf})" for p in item.profissionais) or "Nenhum"
+        return "\n".join([
+            f"Código: {item.id}",
+            f"Nome: {item.nome}",
+            f"Localização: {item.localizacao}",
+            f"Descrição: {item.descricao}",
+            f"Horário: {formatar_valor(item.hora_abertura)} às {formatar_valor(item.hora_fechamento)}",
+            f"Profissionais: {profissionais}",
+        ])
+    if tipo == "tipo_atendimento":
+        return f"Código: {item.id}\nNome: {item.nome}"
+    linhas = [
+        f"Nome: {item.nome}",
+        f"Celular: {item.celular}",
+        f"CPF: {item.cpf}",
+        f"Data de Nascimento: {formatar_valor(item.data_nascimento)}",
+    ]
+    if tipo == "profissional":
+        linhas += [f"Especialidade: {item.especialidade}",
+                   f"Registro Profissional: {item.registro_profissional}"]
+    return "\n".join(linhas)
 
 
 class VisaoCadastros:
-    def menu_cadastros(self) -> None:
-        """Na versão gráfica a escolha do tipo é feita por botões em solicitar_dados(),
-        então este método não precisa mais mostrar nada."""
-        return None
+    # ------------------------------------------------------------------ menu
+    def menu(self, tipo: str) -> str | None:
+        """Menu do cadastro. Devolve "incluir", "alterar", "listar", "excluir"
+        (clínicas também "vincular" e "desvincular"), ou None para Retornar."""
+        opcoes = _OPCOES_CLINICA if tipo == "clinica" else _OPCOES_MENU
+        escolha = menu_botoes(_CADASTROS[tipo]["plural"], [_ROTULOS_MENU[o] for o in opcoes])
+        return None if escolha == 0 else opcoes[escolha - 1]
 
-    def solicitar_nome_clinica(self) -> str:
-        return solicitar_texto("Nome da clínica: ")
+    # ------------------------------------------------- incluir / alterar
+    def solicitar_dados(self, tipo: str, item=None) -> dict:
+        """Tela "Dados do X". Sem `item` é a inclusão (campos vazios); com `item` é a
+        alteração: os campos vêm preenchidos e a chave (CPF ou código) fica bloqueada
+        e não volta no resultado."""
+        config = _CADASTROS[tipo]
+        iniciais, bloqueados = None, ()
+        if item is not None:
+            iniciais = {chave: getattr(item, chave, None) for chave, *_ in config["campos"]}
+            bloqueados = (config["chave"],)
+        return formulario(config["dados"], config["campos"], iniciais,
+                          somente_leitura=bloqueados,
+                          validar=_validar_expediente if tipo == "clinica" else None)
 
-    def solicitar_cpf_pessoa(self) -> str:
-        return solicitar_texto("CPF da pessoa: ")
+    # ---------------------------------------------- selecionar / excluir
+    def selecionar(self, tipo: str, itens: list):
+        config = _CADASTROS[tipo]
+        return selecionar(f"Selecione {config['artigo']} {config['nome']}", itens,
+                          lambda item: _linha(tipo, item),
+                          f"Nenhum(a) {config['nome']} cadastrado(a).")
 
-    def solicitar_dados_pessoa(self) -> dict:
-        return formulario("Dados da pessoa", [_NOME, _CELULAR])
+    def selecionar_profissional(self, profissionais: list, mensagem_vazio: str):
+        return selecionar("Selecione o profissional", profissionais,
+                          lambda p: f"Nome: {p.nome} | CPF: {p.cpf}", mensagem_vazio)
 
-    def solicitar_dados(self, somente_tipo: bool = False, tipo: str | None = None) -> dict:
-        if tipo is not None:
-            if tipo not in _ROTULOS_TIPO:
-                raise ValueError(f"Tipo de cadastro inválido: {tipo}.")
-        else:
-            tipos = [t for t in _ROTULOS_TIPO if not somente_tipo or t in _TIPOS_PESSOA]
-            escolha = menu_botoes("Tipo de cadastro", [_ROTULOS_TIPO[t] for t in tipos])
-            if escolha == 0:
-                raise OperacaoCanceladaException()
-            tipo = tipos[escolha - 1]
-
-        dados: dict = {"tipo": tipo}
-        if somente_tipo:
-            return dados
-        dados.update(self._coletar(tipo, _CAMPOS_INCLUSAO[tipo], f"Cadastro: {_ROTULOS_TIPO[tipo]}"))
-        return dados
-
-    def solicitar_id(self, tipo: str) -> int | str:
-        if tipo in _TIPOS_PESSOA:
-            return self.solicitar_cpf_pessoa()
-        if tipo == "procedimento":
-            return solicitar_inteiro("ID do procedimento: ")
-        if tipo in ("clinica", "tipo_atendimento"):
-            return solicitar_texto(f"Nome de {tipo.replace('_', ' ')}: ")
-        raise ValueError(f"Tipo de cadastro inválido: {tipo}.")
-
-    def solicitar_dados_alteracao(self, tipo: str, valores_iniciais: dict | None = None) -> dict:
-        """valores_iniciais (opcional): dados atuais, para pré-preencher o formulário."""
-        if tipo not in _CAMPOS_ALTERACAO:
-            raise ValueError(f"Tipo de cadastro inválido: {tipo}.")
-        return self._coletar(tipo, _CAMPOS_ALTERACAO[tipo],
-                             f"Alterar: {_ROTULOS_TIPO[tipo]}", valores_iniciais)
-
-    def _coletar(self, tipo: str, campos: list, titulo: str, iniciais: dict | None = None) -> dict:
-        dados = formulario(titulo, campos, iniciais)
-        if "custo" in dados:
-            dados["custo"] = float(dados["custo"])
+    def confirmar_exclusao(self, tipo: str, item) -> bool:
+        config = _CADASTROS[tipo]
         if tipo == "clinica":
-            dados["horarios_funcionamento"] = self.solicitar_horarios_funcionamento(
-                (iniciais or {}).get("horarios_funcionamento")
-            )
-        return dados
+            detalhe = (f"{item.nome} ({item.id})\n"
+                       "Os profissionais vinculados a essa clínica não serão excluídos.")
+        elif tipo == "tipo_atendimento":
+            detalhe = f"{item.nome}\nCódigo: {item.id}"
+        elif tipo == "profissional":
+            detalhe = f"{item.nome} | CPF: {item.cpf}\nTambém será desvinculado das clínicas."
+        else:
+            detalhe = f"{item.nome}\nCPF: {item.cpf}"
+        return confirmar("Confirmação", f"Excluir {config['artigo']} {config['nome']}?", detalhe)
 
-    def solicitar_horarios_funcionamento(self, horarios_iniciais: list[dict] | None = None) -> list[dict]:
-        atuais = {h["dia_semana"]: h for h in (horarios_iniciais or [])}
-        layout = [
-            [sg.Text("Marque os dias em que a clínica funciona e informe os horários (HH:MM).")],
-            [sg.Text("", size=(14, 1)), sg.Text("Abertura", size=(10, 1)), sg.Text("Fechamento", size=(10, 1))],
-        ]
-        for dia in DIAS_SEMANA:
-            h = atuais.get(dia)
-            layout.append([
-                sg.Checkbox(dia.capitalize(), key=("func", dia), default=h is not None, size=(12, 1)),
-                sg.Input(formatar_valor(h["hora_abertura"]) if h else "", key=("abre", dia), size=(10, 1)),
-                sg.Input(formatar_valor(h["hora_fechamento"]) if h else "", key=("fecha", dia), size=(10, 1)),
-            ])
-        layout.append([sg.Button("Salvar"), sg.Button("Cancelar")])
-
-        janela = sg.Window("Horários de funcionamento", layout, modal=True, finalize=True)
-        try:
-            while True:
-                botao, valores = janela.read()
-                if botao in (None, "Cancelar"):
-                    raise OperacaoCanceladaException()
-                horarios, erros = [], []
-                for dia in DIAS_SEMANA:
-                    if not valores[("func", dia)]:
-                        continue
-                    try:
-                        abertura = converter_hora((valores[("abre", dia)] or "").strip())
-                        fechamento = converter_hora((valores[("fecha", dia)] or "").strip())
-                    except ValueError:
-                        erros.append(f"{dia.capitalize()}: informe os horários no formato HH:MM.")
-                        continue
-                    if abertura >= fechamento:
-                        erros.append(f"{dia.capitalize()}: a abertura deve ocorrer antes do fechamento.")
-                        continue
-                    horarios.append({"dia_semana": dia, "hora_abertura": abertura,
-                                     "hora_fechamento": fechamento})
-                if not erros:
-                    return horarios
-                sg.popup("\n".join(erros), title="Horários inválidos")
-        finally:
-            janela.close()
-
-    def exibir_listagem(self, itens: list, titulo: str = "Listagem") -> None:
-        exibir_tabela(itens, titulo)
+    # ------------------------------------------------------------ listar
+    def exibir_lista(self, tipo: str, itens: list) -> None:
+        config = _CADASTROS[tipo]
+        exibir_blocos(config["plural"], [_bloco(tipo, item) for item in itens],
+                      mensagem_vazio=f"Nenhum(a) {config['nome']} cadastrado(a).")
 
     def exibir_mensagem(self, texto: str) -> None:
-        sg.popup(texto, title="Aviso")
+        aviso(texto)
