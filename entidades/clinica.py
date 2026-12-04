@@ -147,3 +147,9 @@ class Clinica:
 
     def desvincular_atendimento(self, atendimento: Atendimento) -> None:
         self.__atendimentos.remove(atendimento)
+
+    def religar(self, profissionais: list[Profissional], atendimentos: list[Atendimento]) -> None:
+        """Usado pela persistência ao carregar os arquivos: troca as cópias gravadas
+        junto com a clínica pelos objetos carregados dos outros DAOs."""
+        self.__profissionais = list(profissionais)
+        self.__atendimentos = list(atendimentos)

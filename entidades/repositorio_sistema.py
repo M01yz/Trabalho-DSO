@@ -1,276 +1,154 @@
 from pathlib import Path
 
-from .DAO import DAO
+from exceptions.erro_cadastro_duplicado import ErroCadastroDuplicado
+
 from .atendimento import Atendimento
 from .clinica import Clinica
+from .dao import (
+    DAO,
+    AtendimentoDAO,
+    ClinicaDAO,
+    PagamentoDAO,
+    PessoaDAO,
+    ProcedimentoDAO,
+    TipoAtendimentoDAO,
+)
 from .pagamento import Pagamento
 from .pessoa import Pessoa
 from .procedimento import Procedimento
 from .tipo_atendimento import TipoAtendimento
-from exceptions.erro_cadastro_duplicado import ErroCadastroDuplicado
+
+Entidade = Atendimento | Clinica | Pagamento | Pessoa | Procedimento | TipoAtendimento
+
+# nome usado pelos serviços (singular ou plural) -> coleção
+_COLECOES = {
+    "pessoa": "pessoas", "pessoas": "pessoas",
+    "clinica": "clinicas", "clinicas": "clinicas",
+    "tipo_atendimento": "tipos_atendimento", "tipos_atendimento": "tipos_atendimento",
+    "atendimento": "atendimentos", "atendimentos": "atendimentos",
+    "procedimento": "procedimentos", "procedimentos": "procedimentos",
+    "pagamento": "pagamentos", "pagamentos": "pagamentos",
+}
+_NOMES = {
+    "pessoas": "pessoa", "clinicas": "clínica", "tipos_atendimento": "tipo de atendimento",
+    "atendimentos": "atendimento", "procedimentos": "procedimento", "pagamentos": "pagamento",
+}
 
 
 class RepositorioSistema:
-    def __init__(
-        self,
-        pessoas: list[Pessoa] | None = None,
-        clinicas: list[Clinica] | None = None,
-        tipos_atendimento: list[TipoAtendimento] | None = None,
-        atendimentos: list[Atendimento] | None = None,
-        procedimentos: list[Procedimento] | None = None,
-        pagamentos: list[Pagamento] | None = None,
-        datasource: str | Path = "sistema.pkl",
-    ):
-        self.__dao = DAO(datasource)
-        colecoes = {
-            "pessoas": [],
-            "clinicas": [],
-            "tipos_atendimento": [],
-            "atendimentos": [],
-            "procedimentos": [],
-            "pagamentos": [],
+    """Ponto único de acesso aos dados para os serviços e controladores.
+
+    Cada coleção é gravada pelo seu DAO, num arquivo próprio dentro de `pasta_dados`
+    (pessoas.pkl, clinicas.pkl, atendimentos.pkl...). Como cada arquivo guarda cópias
+    dos objetos ligados a ele (ex.: o paciente dentro do atendimento), ao carregar o
+    repositório religa essas ligações aos objetos vindos do DAO correspondente."""
+
+    def __init__(self, pasta_dados: str | Path = "dados"):
+        pasta = Path(pasta_dados)
+        self.__daos: dict[str, DAO] = {
+            "pessoas": PessoaDAO(pasta / "pessoas.pkl"),
+            "clinicas": ClinicaDAO(pasta / "clinicas.pkl"),
+            "tipos_atendimento": TipoAtendimentoDAO(pasta / "tipos_atendimento.pkl"),
+            "atendimentos": AtendimentoDAO(pasta / "atendimentos.pkl"),
+            "procedimentos": ProcedimentoDAO(pasta / "procedimentos.pkl"),
+            "pagamentos": PagamentoDAO(pasta / "pagamentos.pkl"),
         }
-        colecoes_informadas = any(
-            colecao is not None
-            for colecao in (
-                pessoas,
-                clinicas,
-                tipos_atendimento,
-                atendimentos,
-                procedimentos,
-                pagamentos,
-            )
-        )
-        if not colecoes_informadas:
-            for entidade in self.__dao.get_all():
-                tipo = self.__tipo_colecao(entidade)
-                if tipo is not None:
-                    colecoes[tipo].append(entidade)
+        self.__religar_referencias()
 
-        colecoes["pessoas"] = (
-            list(pessoas) if pessoas is not None else colecoes["pessoas"]
-        )
-        colecoes["clinicas"] = (
-            list(clinicas) if clinicas is not None else colecoes["clinicas"]
-        )
-        colecoes["tipos_atendimento"] = (
-            list(tipos_atendimento)
-            if tipos_atendimento is not None
-            else colecoes["tipos_atendimento"]
-        )
-        colecoes["atendimentos"] = (
-            list(atendimentos)
-            if atendimentos is not None
-            else colecoes["atendimentos"]
-        )
-        colecoes["procedimentos"] = (
-            list(procedimentos)
-            if procedimentos is not None
-            else colecoes["procedimentos"]
-        )
-        colecoes["pagamentos"] = (
-            list(pagamentos)
-            if pagamentos is not None
-            else colecoes["pagamentos"]
-        )
-        self.__pessoas = colecoes["pessoas"]
-        self.__clinicas = colecoes["clinicas"]
-        self.__tipos_atendimento = colecoes["tipos_atendimento"]
-        self.__atendimentos = colecoes["atendimentos"]
-        self.__procedimentos = colecoes["procedimentos"]
-        self.__pagamentos = colecoes["pagamentos"]
-        self.__persistir()
-
-    def salvar(
-        self,
-        entidade: Atendimento | Clinica | Pagamento | Pessoa | Procedimento | TipoAtendimento,
-    ) -> None:
-        if isinstance(entidade, Atendimento):
-            entidades, tipo_busca, nome_entidade = (
-                self.__atendimentos,
-                "atendimentos",
-                "atendimento",
-            )
-        elif isinstance(entidade, Clinica):
-            entidades, tipo_busca, nome_entidade = (
-                self.__clinicas,
-                "clinicas",
-                "clínica",
-            )
-        elif isinstance(entidade, TipoAtendimento):
-            entidades, tipo_busca, nome_entidade = (
-                self.__tipos_atendimento,
-                "tipos_atendimento",
-                "tipo de atendimento",
-            )
-        elif isinstance(entidade, Procedimento):
-            entidades, tipo_busca, nome_entidade = (
-                self.__procedimentos,
-                "procedimentos",
-                "procedimento",
-            )
-        elif isinstance(entidade, Pagamento):
-            entidades, tipo_busca, nome_entidade = (
-                self.__pagamentos,
-                "pagamentos",
-                "pagamento",
-            )
-        elif isinstance(entidade, Pessoa):
-            entidades, tipo_busca, nome_entidade = (
-                self.__pessoas,
-                "pessoas",
-                "pessoa",
-            )
-        else:
-            raise TypeError(f"Tipo de entidade não suportado: {type(entidade).__name__}")
-
-        chave = self.__chave(entidade)
-        if self.buscar_por_id(tipo_busca, chave) is not None:
-            raise ErroCadastroDuplicado(
-                f"Já existe um cadastro de {nome_entidade} "
-                f"com o identificador {chave}."
-            )
-        entidades.append(entidade)
-        self.__persistir()
-
-    def buscar_por_id(self, tipo: str, chave: object) -> object | None:
-        tipo_normalizado = tipo.strip().lower()
-        listas = {
-            "atendimento": (self.__atendimentos, "id"),
-            "atendimentos": (self.__atendimentos, "id"),
-            "clinica": (self.__clinicas, "id"),
-            "clinicas": (self.__clinicas, "id"),
-            "tipo_atendimento": (self.__tipos_atendimento, "id"),
-            "tipos_atendimento": (self.__tipos_atendimento, "id"),
-            "procedimento": (self.__procedimentos, "id"),
-            "procedimentos": (self.__procedimentos, "id"),
-            "pagamento": (self.__pagamentos, "id"),
-            "pagamentos": (self.__pagamentos, "id"),
-            "pessoa": (self.__pessoas, "cpf"),
-            "pessoas": (self.__pessoas, "cpf"),
-        }
-
-        if tipo_normalizado not in listas:
-            raise ValueError(f"Tipo de entidade não suportado: {tipo}")
-
-        entidades, atributo_chave = listas[tipo_normalizado]
-        return next(
-            (entidade for entidade in entidades if getattr(entidade, atributo_chave) == chave),
-            None,
-        )
+    # ------------------------------------------------------------ consultas
+    def buscar_por_id(self, tipo: str, chave: object) -> Entidade | None:
+        return self.__dao(tipo).get(chave)
 
     def listar(self, tipo: str) -> list:
-        tipo_normalizado = tipo.strip().lower()
-        listas = {
-            "atendimento": self.__atendimentos,
-            "atendimentos": self.__atendimentos,
-            "clinica": self.__clinicas,
-            "clinicas": self.__clinicas,
-            "tipo_atendimento": self.__tipos_atendimento,
-            "tipos_atendimento": self.__tipos_atendimento,
-            "procedimento": self.__procedimentos,
-            "procedimentos": self.__procedimentos,
-            "pagamento": self.__pagamentos,
-            "pagamentos": self.__pagamentos,
-            "pessoa": self.__pessoas,
-            "pessoas": self.__pessoas,
-        }
+        return self.__dao(tipo).get_all()
 
-        if tipo_normalizado not in listas:
+    # ------------------------------------------------------------ alterações
+    def salvar(self, entidade: Entidade) -> None:
+        colecao = self.__colecao_de(entidade)
+        dao = self.__daos[colecao]
+        chave = dao.chave(entidade)
+        if dao.get(chave) is not None:
+            raise ErroCadastroDuplicado(
+                f"Já existe um cadastro de {_NOMES[colecao]} com o identificador {chave}."
+            )
+        dao.add(entidade)
+        self.__persistir_ligados(colecao)
+
+    def atualizar(self, entidade: Entidade) -> None:
+        colecao = self.__colecao_de(entidade)
+        try:
+            self.__daos[colecao].update(entidade)
+        except KeyError as erro:
+            raise ValueError(
+                f"{type(entidade).__name__} com identificador "
+                f"{self.__daos[colecao].chave(entidade)} não encontrado."
+            ) from erro
+        self.__persistir_ligados(colecao)
+
+    def excluir(self, entidade: Entidade) -> None:
+        colecao = self.__colecao_de(entidade)
+        dao = self.__daos[colecao]
+        dao.remove(dao.chave(entidade))
+        self.__persistir_ligados(colecao)
+
+    # ------------------------------------------------------------ apoio
+    def __dao(self, tipo: str) -> DAO:
+        colecao = _COLECOES.get(tipo.strip().lower())
+        if colecao is None:
             raise ValueError(f"Tipo de entidade não suportado: {tipo}")
+        return self.__daos[colecao]
 
-        return list(listas[tipo_normalizado])
+    def __colecao_de(self, entidade: object) -> str:
+        for colecao, dao in self.__daos.items():
+            if isinstance(entidade, dao.tipo_aceito()):
+                return colecao
+        raise TypeError(f"Tipo de entidade não suportado: {type(entidade).__name__}")
 
-    def atualizar(
-        self,
-        entidade: Atendimento | Clinica | Pagamento | Pessoa | Procedimento | TipoAtendimento,
-    ) -> None:
-        if isinstance(entidade, Atendimento):
-            entidades, atributo_chave = self.__atendimentos, "id"
-        elif isinstance(entidade, Clinica):
-            entidades, atributo_chave = self.__clinicas, "id"
-        elif isinstance(entidade, TipoAtendimento):
-            entidades, atributo_chave = self.__tipos_atendimento, "id"
-        elif isinstance(entidade, Procedimento):
-            entidades, atributo_chave = self.__procedimentos, "id"
-        elif isinstance(entidade, Pagamento):
-            entidades, atributo_chave = self.__pagamentos, "id"
-        elif isinstance(entidade, Pessoa):
-            entidades, atributo_chave = self.__pessoas, "cpf"
-        else:
-            raise TypeError(f"Tipo de entidade não suportado: {type(entidade).__name__}")
+    def __persistir_ligados(self, alterada: str) -> None:
+        """Uma operação costuma mudar também objetos de outras coleções (ex.: incluir um
+        pagamento altera a lista de pagamentos do atendimento). Por isso, depois de
+        gravar a coleção alterada, os outros arquivos também são regravados."""
+        for colecao, dao in self.__daos.items():
+            if colecao != alterada:
+                dao.persistir()
 
-        chave = getattr(entidade, atributo_chave)
-        for indice, entidade_existente in enumerate(entidades):
-            if getattr(entidade_existente, atributo_chave) == chave:
-                entidades[indice] = entidade
-                self.__persistir()
-                return
+    def __religar_referencias(self) -> None:
+        pessoas = self.__daos["pessoas"]
+        clinicas = self.__daos["clinicas"]
+        tipos = self.__daos["tipos_atendimento"]
+        atendimentos = self.__daos["atendimentos"]
+        procedimentos = self.__daos["procedimentos"]
+        pagamentos = self.__daos["pagamentos"]
 
-        raise ValueError(
-            f"{type(entidade).__name__} com {atributo_chave} {chave} não encontrado."
-        )
+        def unico(dao: DAO, objeto):
+            """O objeto carregado pelo DAO dono dele (ou o próprio, se não existir)."""
+            if objeto is None:
+                return None
+            return dao.get(dao.chave(objeto)) or objeto
 
-    @staticmethod
-    def __chave(entidade: object) -> object:
-        if isinstance(entidade, Pessoa):
-            return entidade.cpf
-        if isinstance(entidade, Procedimento):
-            return entidade.id
-        return getattr(entidade, "id")
+        def existentes(dao: DAO, objetos: list) -> list:
+            """Só os objetos que ainda existem no DAO dono deles."""
+            return [dao.get(dao.chave(o)) for o in objetos if dao.get(dao.chave(o)) is not None]
 
-    def excluir(self, entidade: object) -> None:
-        removido = False
-        if entidade in self.__atendimentos:
-            self.__atendimentos.remove(entidade)
-            removido = True
-        elif entidade in self.__clinicas:
-            self.__clinicas.remove(entidade)
-            removido = True
-        elif entidade in self.__tipos_atendimento:
-            self.__tipos_atendimento.remove(entidade)
-            removido = True
-        elif entidade in self.__procedimentos:
-            self.__procedimentos.remove(entidade)
-            removido = True
-        elif entidade in self.__pagamentos:
-            self.__pagamentos.remove(entidade)
-            removido = True
-        elif entidade in self.__pessoas:
-            self.__pessoas.remove(entidade)
-            removido = True
-        if removido:
-            self.__persistir()
+        for procedimento in procedimentos.get_all():
+            procedimento.profissional_responsavel = unico(
+                pessoas, procedimento.profissional_responsavel
+            )
+            procedimento.tipo_atendimento = unico(tipos, procedimento.tipo_atendimento)
 
-    @staticmethod
-    def __tipo_colecao(entidade: object) -> str | None:
-        if isinstance(entidade, Atendimento):
-            return "atendimentos"
-        if isinstance(entidade, Clinica):
-            return "clinicas"
-        if isinstance(entidade, TipoAtendimento):
-            return "tipos_atendimento"
-        if isinstance(entidade, Procedimento):
-            return "procedimentos"
-        if isinstance(entidade, Pagamento):
-            return "pagamentos"
-        if isinstance(entidade, Pessoa):
-            return "pessoas"
-        return None
+        for atendimento in atendimentos.get_all():
+            atendimento.religar(
+                paciente=unico(pessoas, atendimento.paciente),
+                tipo_atendimento=unico(tipos, atendimento.tipo_atendimento),
+                responsavel_legal=unico(pessoas, atendimento.responsavel_legal),
+                profissional=unico(pessoas, atendimento.profissional),
+                clinica=unico(clinicas, atendimento.clinica),
+                procedimentos=existentes(procedimentos, atendimento.procedimentos),
+                pagamentos=existentes(pagamentos, atendimento.pagamentos),
+            )
 
-    def __persistir(self) -> None:
-        entidades = (
-            self.__pessoas
-            + self.__clinicas
-            + self.__tipos_atendimento
-            + self.__atendimentos
-            + self.__procedimentos
-            + self.__pagamentos
-        )
-        self.__dao.replace_all(
-            {
-                (tipo, self.__chave(entidade)): entidade
-                for entidade in entidades
-                if (tipo := self.__tipo_colecao(entidade)) is not None
-            }
-        )
+        for clinica in clinicas.get_all():
+            clinica.religar(
+                profissionais=existentes(pessoas, clinica.profissionais),
+                atendimentos=existentes(atendimentos, clinica.atendimentos),
+            )

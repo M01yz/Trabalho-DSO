@@ -245,6 +245,26 @@ class Atendimento:
             self.__validar_vinculo(clinica, Clinica, "uma clínica")
         self.__clinica = clinica
 
+    def religar(
+        self,
+        paciente: Paciente,
+        tipo_atendimento: TipoAtendimento,
+        responsavel_legal: ResponsavelLegal | None,
+        profissional: Profissional | None,
+        clinica: Clinica | None,
+        procedimentos: list[Procedimento],
+        pagamentos: list[Pagamento],
+    ) -> None:
+        """Usado pela persistência ao carregar os arquivos: troca as cópias gravadas
+        junto com o atendimento pelos objetos carregados dos outros DAOs."""
+        self.__paciente = paciente
+        self.__tipo_atendimento = tipo_atendimento
+        self.__responsavel_legal = responsavel_legal
+        self.__profissional = profissional
+        self.__clinica = clinica
+        self.__procedimentos = list(procedimentos)
+        self.__pagamentos = list(pagamentos)
+
     def horario_valido(self, horario_funcionamento: HorarioFuncionamento) -> bool:
         return horario_funcionamento.contem(self.hora_inicio, self.hora_fim)
 
