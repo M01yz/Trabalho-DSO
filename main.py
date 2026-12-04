@@ -1,3 +1,4 @@
-from controle.controlador_geral import executar
+from controle.controlador_geral import ControladorGeral
+
 if __name__ == "__main__":
-    executar()
+    ControladorGeral().executar()
