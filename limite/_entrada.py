@@ -1,3 +1,4 @@
+import textwrap
 from datetime import date, datetime, time
 from decimal import Decimal, InvalidOperation
 from typing import Callable, TypeVar
@@ -7,6 +8,27 @@ import FreeSimpleGUI as sg
 from exceptions.erro_operacao_cancelada import OperacaoCanceladaException
 
 T = TypeVar("T")
+
+# ------------------------------------------------------------ tema branco e lilás
+BRANCO = "#FFFFFF"
+LILAS = "#CDBDEE"         # botões e cabeçalhos
+LILAS_CLARO = "#F1EBFB"   # campos e linhas alternadas
+ROXO_ESCURO = "#3E2C63"   # textos
+COR_PRIMARIA = (BRANCO, "#6D4BA8")   # botões de ação principal (Confirmar, Sim, Selecionar)
+
+sg.theme_add_new("BrancoLilas", {
+    "BACKGROUND": BRANCO,
+    "TEXT": ROXO_ESCURO,
+    "INPUT": LILAS_CLARO,
+    "TEXT_INPUT": ROXO_ESCURO,
+    "SCROLL": LILAS,
+    "BUTTON": (ROXO_ESCURO, LILAS),
+    "PROGRESS": (LILAS, LILAS_CLARO),
+    "BORDER": 1,
+    "SLIDER_DEPTH": 0,
+    "PROGRESS_DEPTH": 0,
+})
+sg.theme("BrancoLilas")
 
 
 # ---------------------------------------------------------------- conversores
@@ -94,25 +116,47 @@ def _para_texto(valor) -> str:
 formatar_valor = _para_texto  # versão pública, usada pelas telas
 
 
-def formulario(titulo: str, campos: list[tuple], valores_iniciais: dict | None = None) -> dict:
+def _buscar_codigo(titulo: str, opcoes: list[tuple]) -> str | None:
+    """Abre a lista "codigo - descricao" e devolve o código escolhido (ou None)."""
+    if not opcoes:
+        sg.popup("Nenhum cadastro encontrado.", title="Aviso")
+        return None
+    indice = escolher_na_lista(titulo, [f"{codigo} - {descricao}" for codigo, descricao in opcoes])
+    return None if indice is None else opcoes[indice][0]
+
+
+def formulario(titulo: str, campos: list[tuple], valores_iniciais: dict | None = None,
+            botao_ok: str = "Salvar", buscas: dict | None = None) -> dict:
     """Mostra todos os campos numa única janela e valida ao clicar em Salvar.
 
     campos: lista de (chave, rotulo, conversor, formato, obrigatorio)
     Ex.: ("data_nascimento", "Data de nascimento", converter_data, "uma data DD/MM/AAAA", True)
+    buscas (opcional): {chave_do_campo: (titulo_da_busca, [(codigo, descricao), ...])}
+    coloca um botão Buscar ao lado do campo, que preenche o código escolhido.
     Retorna {chave: valor convertido}. Levanta OperacaoCanceladaException ao cancelar.
     """
     iniciais = valores_iniciais or {}
-    layout = [
-        [sg.Text(rotulo, size=(24, 1)), sg.Input(_para_texto(iniciais.get(chave)), key=chave, size=(32, 1))]
-        for chave, rotulo, *_ in campos
-    ]
-    layout.append([sg.Button("Salvar"), sg.Button("Cancelar")])
+    buscas = buscas or {}
+    layout = [[sg.Text(titulo, font=("Helvetica", 12, "bold"), pad=(5, (0, 8)))]]
+    largura = max(24, max((len(c[1]) for c in campos), default=0) + 2)
+    for chave, rotulo, *_ in campos:
+        linha = [sg.Text(rotulo, size=(largura, 1)),
+                sg.Input(_para_texto(iniciais.get(chave)), key=chave, size=(32, 1))]
+        if chave in buscas:
+            linha.append(sg.Button("Buscar", key=("buscar", chave), size=(8, 1)))
+        layout.append(linha)
+    layout.append([sg.Button(botao_ok, button_color=COR_PRIMARIA), sg.Button("Cancelar")])
     janela = sg.Window(titulo, layout, modal=True, finalize=True)
     try:
         while True:
             botao, valores = janela.read()
             if botao in (None, "Cancelar"):
                 raise OperacaoCanceladaException()
+            if isinstance(botao, tuple) and botao[0] == "buscar":
+                codigo = _buscar_codigo(*buscas[botao[1]])
+                if codigo is not None:
+                    janela[botao[1]].update(codigo)
+                continue
             resultado, erros = {}, []
             for chave, rotulo, conversor, formato, obrigatorio in campos:
                 texto = (valores[chave] or "").strip()
@@ -129,6 +173,43 @@ def formulario(titulo: str, campos: list[tuple], valores_iniciais: dict | None =
             if not erros:
                 return resultado
             sg.popup("\n".join(erros), title="Dados inválidos")
+    finally:
+        janela.close()
+
+
+# ------------------------------------------------- confirmação e escolha em lista
+def confirmar(titulo: str, mensagem: str, sim: str = "Sim", nao: str = "Não") -> bool:
+    """Janela de confirmação com dois botões. Fechar a janela conta como "Não"."""
+    texto = "\n".join(textwrap.fill(par, 58) if par else "" for par in mensagem.split("\n"))
+    layout = [
+        [sg.Text(texto)],
+        [sg.Button(sim, key="sim", button_color=COR_PRIMARIA), sg.Button(nao, key="nao")],
+    ]
+    janela = sg.Window(titulo, layout, modal=True)
+    botao, _ = janela.read()
+    janela.close()
+    return botao == "sim"
+
+
+def escolher_na_lista(titulo: str, linhas: list[str], rotulo_ok: str = "Selecionar",
+                    largura: int = 72) -> int | None:
+    """Lista de uma linha por item. Devolve o índice escolhido, ou None se cancelar."""
+    layout = [
+        [sg.Text(titulo, font=("Helvetica", 12, "bold"), pad=(5, (0, 8)))],
+        [sg.Listbox(linhas, key="-LISTA-", size=(largura, min(max(len(linhas), 4), 12)),
+                    default_values=linhas[:1], select_mode=sg.LISTBOX_SELECT_MODE_SINGLE,
+                    highlight_background_color=LILAS, highlight_text_color=ROXO_ESCURO)],
+        [sg.Button(rotulo_ok, key="ok", button_color=COR_PRIMARIA), sg.Button("Cancelar")],
+    ]
+    janela = sg.Window(titulo, layout, modal=True)
+    try:
+        while True:
+            botao, valores = janela.read()
+            if botao in (None, "Cancelar"):
+                return None
+            if valores["-LISTA-"]:
+                return linhas.index(valores["-LISTA-"][0])
+            sg.popup("Selecione um item da lista.", title="Aviso")
     finally:
         janela.close()
 
@@ -178,7 +259,9 @@ def exibir_tabela(itens: list, titulo: str = "Lista") -> None:
     colunas, linhas = _tabular(itens)
     layout = [
         [sg.Table(values=linhas, headings=colunas, auto_size_columns=True,
-                num_rows=min(15, len(linhas)), justification="left")],
+                num_rows=min(15, len(linhas)), justification="left",
+                alternating_row_color=LILAS_CLARO, header_background_color=LILAS,
+                header_text_color=ROXO_ESCURO)],
         [sg.Button("Fechar")],
     ]
     janela = sg.Window(titulo, layout, modal=True)
@@ -195,7 +278,8 @@ def selecionar_item(itens: list, titulo: str = "Selecione um item"):
     layout = [
         [sg.Table(values=linhas, headings=colunas, key="-TAB-", auto_size_columns=True,
                 num_rows=min(15, len(linhas)), justification="left",
-                select_mode=sg.TABLE_SELECT_MODE_BROWSE)],
+                alternating_row_color=LILAS_CLARO, header_background_color=LILAS,
+                header_text_color=ROXO_ESCURO, select_mode=sg.TABLE_SELECT_MODE_BROWSE)],
         [sg.Button("Selecionar"), sg.Button("Cancelar")],
     ]
     janela = sg.Window(titulo, layout, modal=True)
